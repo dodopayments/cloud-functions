@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-npm:
+    name: tsc (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [cloudflare, netlify, vercel]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Block malicious packages (safe-chain)
+        uses: dodopayments/safe-chain-action@40f16a735d6ecc13992f0d2fde6e56a4da5e54e8 # v1.0.0
+        with:
+          enabled: ${{ vars.SAFE_CHAIN_ENABLED != 'false' }}
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+
+  check-supabase:
+    name: deno check (supabase)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/webhook/index.ts
