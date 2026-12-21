@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@netlify/functions": "^5.1.1",
-    "netlify-cli": "^23.15.1",
+    "netlify-cli": "^27.31.0",
     "typescript": "^5.9.3"
   }
 }
