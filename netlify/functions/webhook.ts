@@ -173,10 +173,11 @@ export const handler: Handler = async (event: HandlerEvent, context: HandlerCont
 
     console.log(`📋 Webhook payload:`, JSON.stringify(payload, null, 2));
 
-    // Check for duplicate webhook-id (idempotency)
+    // Skip an event that is already processed (idempotency). A failed attempt keeps
+    // processed = false, so the retry is processed again.
     if (webhookId) {
       const existingEvent = await sql`
-        SELECT id FROM webhook_events WHERE webhook_id = ${webhookId}
+        SELECT id FROM webhook_events WHERE webhook_id = ${webhookId} AND processed = true
       `;
 
       if (existingEvent.length > 0) {
@@ -189,10 +190,11 @@ export const handler: Handler = async (event: HandlerEvent, context: HandlerCont
       }
     }
 
-    // Log webhook event with webhook_id for idempotency
+    // Log webhook event with webhook_id for idempotency. A retry uses the row of the failed attempt.
     const logResult = await sql`
       INSERT INTO webhook_events (webhook_id, event_type, data, processed, created_at)
       VALUES (${webhookId || null}, ${eventType}, ${JSON.stringify(eventData)}, ${false}, ${new Date().toISOString()})
+      ON CONFLICT (webhook_id) DO UPDATE SET error_message = NULL
       RETURNING id
     `;
 

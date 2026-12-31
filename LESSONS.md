@@ -8,3 +8,8 @@ Name functions, not file paths. Leave out what AGENTS.md, a test or a lint rule 
 No customers, people, record IDs or secrets.
 In a public repo, also no incidents, internal hostnames, private links or unfixed weaknesses.
 -->
+
+## record-the-webhook-id-last
+
+Skip a webhook only when its row has `processed = true`. The handlers store the `webhook-id` before they do the work.
+They used to skip every stored ID, so the retry of a failed event looked like a duplicate and the event was lost. (#28)
