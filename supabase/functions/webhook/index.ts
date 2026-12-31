@@ -185,13 +185,15 @@ serve(async (req: Request) => {
 
     console.log(`📋 Webhook payload:`, JSON.stringify(payload, null, 2));
 
-    // Check for duplicate webhook-id (idempotency)
+    // Skip an event that is already processed (idempotency). A failed attempt keeps
+    // processed = false, so the retry is processed again.
     if (webhookId) {
       const { data: existingEvent } = await supabase
         .from('webhook_events')
         .select('id')
         .eq('webhook_id', webhookId)
-        .single();
+        .eq('processed', true)
+        .maybeSingle();
 
       if (existingEvent) {
         console.log(`⚠️ Webhook ${webhookId} already processed, skipping (idempotency)`);
@@ -202,14 +204,14 @@ serve(async (req: Request) => {
       }
     }
 
-    // Log webhook event with webhook_id for idempotency
-    const logResult = await supabase.from('webhook_events').insert([{
+    // Log webhook event with webhook_id for idempotency. A retry uses the row of the failed attempt.
+    const logResult = await supabase.from('webhook_events').upsert({
       webhook_id: webhookId || null,
       event_type: eventType,
       data: eventData,
       processed: false,
-      created_at: new Date().toISOString()
-    }]).select('id').single();
+      error_message: null
+    }, { onConflict: 'webhook_id' }).select('id').single();
 
     if (logResult.error) {
       console.error('❌ Failed to log webhook event:', logResult.error);
